@@ -484,24 +484,31 @@ class MainActivity : AppCompatActivity() {
             val p = it.activityInfo.packageName
             p != packageName && p != "android"
         }
-        
+        // Autoriza el launcher real en el lock task para que el kiosco no bloquee el salto.
+        // NO cedemos el HOME: DURESS sigue siendo la pantalla de inicio.
+        if (isDO()) {
+            try {
+                val pkgs = if (target != null)
+                    arrayOf(packageName, target.activityInfo.packageName)
+                else arrayOf(packageName)
+                dpm.setLockTaskPackages(admin, pkgs)
+            } catch (_: Exception) {}
+        }
         try { stopLockTask() } catch (_: Exception) {}
-        if (isDO() && target != null) {
-            // Con poder de Device Owner, fija el launcher real como HOME del sistema
-            val f = IntentFilter(Intent.ACTION_MAIN).apply {
+        val go = if (target != null) {
+            Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
-                addCategory(Intent.CATEGORY_DEFAULT)
+                setClassName(target.activityInfo.packageName, target.activityInfo.name)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             }
-            val comp = ComponentName(target.activityInfo.packageName, target.activityInfo.name)
-            try { dpm.clearPackagePersistentPreferredActivities(admin, packageName) } catch (_: Exception) {}
-            try { dpm.addPersistentPreferredActivity(admin, f, comp) } catch (_: Exception) {}
+        } else {
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         Handler(Looper.getMainLooper()).postDelayed({
-            try {
-                startActivity(Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: Exception) { toast("No se pudo abrir el telefono: ${e.message}") }
+            try { startActivity(go) }
+            catch (e: Exception) { toast("No se pudo abrir el telefono: ${e.message}") }
         }, 300)
     }
 
