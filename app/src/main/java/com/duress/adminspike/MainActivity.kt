@@ -477,15 +477,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
     }
 
-        private fun goToSystemLauncher() {
+    private fun goToSystemLauncher() {
         val homeQuery = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val resolved = packageManager.queryIntentActivities(homeQuery, PackageManager.MATCH_ALL)
         val target = resolved.firstOrNull {
             val p = it.activityInfo.packageName
             p != packageName && p != "android"
         }
-        // Autoriza el launcher real en el lock task para que el kiosco no bloquee el salto.
-        // NO cedemos el HOME: DURESS sigue siendo la pantalla de inicio.
         if (isDO()) {
             try {
                 val pkgs = if (target != null)
@@ -495,20 +493,21 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
         try { stopLockTask() } catch (_: Exception) {}
-        val go = if (target != null) {
-            Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                setClassName(target.activityInfo.packageName, target.activityInfo.name)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            }
-        } else {
-            Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+
+        // Lanzamiento SIN categoria HOME, para que Android no lo redirija a DURESS
+        val go: Intent? = if (target != null) {
+            val pkg = target.activityInfo.packageName
+            packageManager.getLaunchIntentForPackage(pkg)
+                ?: Intent().apply { component = ComponentName(pkg, target.activityInfo.name) }
+        } else null
+        go?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+
         Handler(Looper.getMainLooper()).postDelayed({
-            try { startActivity(go) }
-            catch (e: Exception) { toast("No se pudo abrir el telefono: ${e.message}") }
+            try { if (go != null) startActivity(go) } catch (_: Exception) {}
+            // Escape: si seguimos aqui, muestra el menu en vez de dejar encerrado
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (hasWindowFocus() && screen == Screen.GATE) showAccess()
+            }, 1500)
         }, 300)
     }
 
