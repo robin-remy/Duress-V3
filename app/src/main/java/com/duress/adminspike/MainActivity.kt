@@ -190,6 +190,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopKiosk() { try { stopLockTask() } catch (_: Exception) {} }
 
+    private fun startGuardService() {
+        val svc = Intent(this, DuressService::class.java)
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
+        } catch (_: Exception) {}
+    }
+
     private fun enableLauncher() {
         prefs.launcher = true
         if (isDO()) {
@@ -437,6 +444,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showGate() {
         screen = Screen.GATE
+        startGuardService
         buildPinScreen("Introduce el PIN", null, prefs.shuffle, true,
             onConfirm = { pin ->
                 val result = store.verify(pin)
