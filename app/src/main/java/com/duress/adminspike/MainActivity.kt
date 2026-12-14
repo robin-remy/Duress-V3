@@ -444,7 +444,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showGate() {
         screen = Screen.GATE
-        startGuardService
+        startGuardService()
         buildPinScreen("Introduce el PIN", null, prefs.shuffle, true,
             onConfirm = { pin ->
                 val result = store.verify(pin)
